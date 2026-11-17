@@ -50,7 +50,7 @@ abstract class PlayerRemoteDatasource {
     List<String> attendanceDays,
     String? academyId,
     required String imagePath,
-    required String receiptPath,
+    String? receiptPath,
     String? groupId,
   });
 
@@ -179,10 +179,10 @@ class PlayerRemoteDatasourceImpl implements PlayerRemoteDatasource {
     List<String> attendanceDays = const [],
     String? academyId,
     required String imagePath,
-    required String receiptPath,
+    String? receiptPath,
     String? groupId,
   }) async {
-    // صورة اللاعب وإيصال الدفع إجباريان عند التسجيل أول مرة (الخادم يفرضهما).
+    // صورة اللاعب إجبارية عند التسجيل أول مرة؛ إيصال الدفع اختياري.
     final formData = FormData.fromMap({
       'fullName': fullName,
       'birthDate': DateFormat('yyyy-MM-dd').format(birthDate),
@@ -197,7 +197,8 @@ class PlayerRemoteDatasourceImpl implements PlayerRemoteDatasource {
       if (academyId != null) 'academyId': academyId,
       if (groupId != null) 'groupId': groupId,
       'image': await buildImageMultipart(imagePath, filename: 'player_image.jpg'),
-      'receipt': await buildImageMultipart(receiptPath, filename: 'receipt.jpg'),
+      if (receiptPath != null && receiptPath.isNotEmpty)
+        'receipt': await buildImageMultipart(receiptPath, filename: 'receipt.jpg'),
     });
     final response = await _apiClient.postMultipart<Map<String, dynamic>>(
       '/players',

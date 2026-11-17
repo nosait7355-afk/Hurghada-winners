@@ -234,7 +234,7 @@ const getPlayerById = async (req, res, next) => {
 };
 
 // ─── POST /players ───────────────────────────────────────────────────────────
-// multipart: 'image' (صورة اللاعب) و'receipt' (إيصال الدفع) — كلاهما إجباري
+// multipart: 'image' (صورة اللاعب، إجبارية) و'receipt' (إيصال الدفع، اختياري)
 // عند تسجيل اللاعب أول مرة. الملفات تُرفع إلى Cloudinary قبل وصولنا هنا، فأي
 // فشل بعدها يحذفها حتى لا تبقى صور يتيمة.
 const createPlayer = async (req, res, next) => {
@@ -242,7 +242,6 @@ const createPlayer = async (req, res, next) => {
   const receiptFile = req.files?.receipt?.[0];
   try {
     if (!imageFile) throw new AppError('صورة اللاعب إجبارية', 422);
-    if (!receiptFile) throw new AppError('صورة إيصال الدفع إجبارية', 422);
     return await createPlayerFromUploads(req, res, imageFile, receiptFile);
   } catch (err) {
     for (const f of [imageFile, receiptFile]) {
@@ -322,8 +321,8 @@ const createPlayerFromUploads = async (req, res, imageFile, receiptFile) => {
 
   playerData.image_url = imageFile.path;
   playerData.image_public_id = imageFile.filename;
-  playerData.receipt_url = receiptFile.path;
-  playerData.receipt_public_id = receiptFile.filename;
+  playerData.receipt_url = receiptFile ? receiptFile.path : null;
+  playerData.receipt_public_id = receiptFile ? receiptFile.filename : null;
 
   const player = await Player.create(playerData);
 
@@ -547,10 +546,7 @@ const createJoinRequest = async (req, res, next) => {
     return next(new AppError('صورة اللاعب إجبارية', 422));
   }
 
-  if (!receiptFile) {
-    await cleanupUploads();
-    return next(new AppError('صورة إيصال الدفع مطلوبة', 422));
-  }
+  // إيصال الدفع اختياري في التسجيل الذاتي.
 
   const academy = await Academy.findById(academyId).select('sports');
   if (!academy) {
@@ -591,8 +587,8 @@ const createJoinRequest = async (req, res, next) => {
       registrationStatus: 'pending',
       registrationSource: 'self',
       branch,
-      receipt_url: receiptFile.path,
-      receipt_public_id: receiptFile.filename,
+      receipt_url: receiptFile ? receiptFile.path : null,
+      receipt_public_id: receiptFile ? receiptFile.filename : null,
     });
 
     account = await PlayerAccount.create({

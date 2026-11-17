@@ -17,7 +17,7 @@ class CreatePlayerParams {
   final List<String> attendanceDays;
   final String? academyId;
   final String imagePath;
-  final String receiptPath;
+  final String? receiptPath;
   final String? groupId;
 
   const CreatePlayerParams({
@@ -33,7 +33,7 @@ class CreatePlayerParams {
     this.attendanceDays = const [],
     this.academyId,
     required this.imagePath,
-    required this.receiptPath,
+    this.receiptPath,
     this.groupId,
   });
 }

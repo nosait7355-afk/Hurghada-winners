@@ -135,7 +135,7 @@ class PlayerRepositoryImpl implements PlayerRepository {
     List<String> attendanceDays = const [],
     String? academyId,
     required String imagePath,
-    required String receiptPath,
+    String? receiptPath,
     String? groupId,
   }) async {
     try {

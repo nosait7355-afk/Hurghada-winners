@@ -351,7 +351,7 @@ class PlayersNotifier extends AsyncNotifier<PlayersState> {
     List<String> attendanceDays = const [],
     String? academyId,
     required String imagePath,
-    required String receiptPath,
+    String? receiptPath,
     String? groupId,
   }) async {
     final result = await _createPlayerUsecase(

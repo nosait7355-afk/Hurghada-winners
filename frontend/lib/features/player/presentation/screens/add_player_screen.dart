@@ -39,7 +39,7 @@ class _AddPlayerScreenState extends ConsumerState<AddPlayerScreen> {
   String? _selectedGroupId;
   List<String> _selectedAttendanceDays = const [];
   XFile? _pickedImage;
-  // إيصال الدفع — إجباري مع صورة اللاعب عند التسجيل أول مرة.
+  // إيصال الدفع — اختياري عند التسجيل أول مرة.
   XFile? _pickedReceipt;
   bool _isLoading = false;
 
@@ -215,13 +215,9 @@ class _AddPlayerScreenState extends ConsumerState<AddPlayerScreen> {
     // المجموعة اختيارية دائماً — قسم تنظيمي مستقل عن الرياضة. قد يترك المدير
     // اللاعب بلا مجموعة (groupId=null) حتى لو كانت هناك مجموعات في الأكاديمية.
 
-    // صورة اللاعب والإيصال إجباريان — لا يتم التسجيل بدونهما (والخادم يفرضهما).
+    // صورة اللاعب إجبارية (والخادم يفرضها)؛ إيصال الدفع اختياري.
     if (_pickedImage == null) {
       _showError('صورة اللاعب إجبارية');
-      return;
-    }
-    if (_pickedReceipt == null) {
-      _showError('صورة إيصال الدفع إجبارية');
       return;
     }
 
@@ -247,7 +243,7 @@ class _AddPlayerScreenState extends ConsumerState<AddPlayerScreen> {
           attendanceDays: _selectedAttendanceDays,
           academyId: widget.academyId,
           imagePath: _pickedImage!.path,
-          receiptPath: _pickedReceipt!.path,
+          receiptPath: _pickedReceipt?.path,
           groupId: _selectedGroupId,
         );
 
@@ -366,8 +362,8 @@ class _AddPlayerScreenState extends ConsumerState<AddPlayerScreen> {
 
               Gap(16.h),
 
-              // إيصال الدفع (إجباري)
-              _buildLabel('إيصال الدفع *'),
+              // إيصال الدفع (اختياري)
+              _buildLabel('إيصال الدفع (اختياري)'),
               Gap(6.h),
               InkWell(
                 onTap: _pickReceipt,

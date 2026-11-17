@@ -45,7 +45,7 @@ abstract class PlayerRepository {
     List<String> attendanceDays,
     String? academyId,
     required String imagePath,
-    required String receiptPath,
+    String? receiptPath,
     String? groupId,
   });
 

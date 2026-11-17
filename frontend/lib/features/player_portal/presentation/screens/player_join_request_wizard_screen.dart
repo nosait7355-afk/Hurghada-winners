@@ -114,10 +114,6 @@ class _PlayerJoinRequestWizardScreenState
       _snack('صورة اللاعب إجبارية');
       return;
     }
-    if (_receiptImage == null) {
-      _snack('صورة إيصال الدفع مطلوبة');
-      return;
-    }
     setState(() => _step = 1);
   }
 
@@ -159,7 +155,7 @@ class _PlayerJoinRequestWizardScreenState
         password: _password.text,
         attendanceDays: _attendanceDays,
         imagePath: _playerImage!.path,
-        receiptPath: _receiptImage!.path,
+        receiptPath: _receiptImage?.path,
       );
       // التوكن اتحفظ جوّه submitJoinRequest — نجيب بيانات الجلسة الرسمية.
       await ref.read(playerSessionProvider.notifier).refreshFromToken();
@@ -378,7 +374,7 @@ class _PlayerJoinRequestWizardScreenState
           ),
           Gap(14.h),
           _imagePickerTile(
-            label: 'صورة إيصال الدفع (مطلوب)',
+            label: 'صورة إيصال الدفع (اختياري)',
             file: _receiptImage,
             onTap: _pickReceiptImage,
             onClear: () => setState(() => _receiptImage = null),

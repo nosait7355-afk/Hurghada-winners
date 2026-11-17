@@ -47,7 +47,7 @@ class PlayerApiService {
     required String password,
     List<String>? attendanceDays,
     String? imagePath,
-    required String receiptPath,
+    String? receiptPath,
   }) async {
     final formData = FormData.fromMap({
       'academyId': academyId,
@@ -64,7 +64,8 @@ class PlayerApiService {
       'branch': branch,
       'loginPhone': loginPhone,
       'password': password,
-      'receipt': await buildImageMultipart(receiptPath, filename: 'receipt.jpg'),
+      if (receiptPath != null && receiptPath.isNotEmpty)
+        'receipt': await buildImageMultipart(receiptPath, filename: 'receipt.jpg'),
       if (imagePath != null && imagePath.isNotEmpty)
         'image': await buildImageMultipart(imagePath, filename: 'player_image.jpg'),
     });
