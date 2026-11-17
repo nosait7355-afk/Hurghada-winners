@@ -18,7 +18,7 @@ class AppConstants {
 
   static const String baseUrl = String.fromEnvironment(
     'BASE_URL',
-    defaultValue: 'https://hurghada-winners.vercel.app/api/v1',
+    defaultValue: 'https://apiwinners.nosait.com/api/v1',
   );
 
   // Storage Keys
