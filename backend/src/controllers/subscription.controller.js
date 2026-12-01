@@ -5,6 +5,7 @@ const { sendSuccess, sendPaginated } = require('../utils/apiResponse');
 const logger = require('../utils/logger');
 const { logActivity } = require('../utils/activityLogger');
 const { notify } = require('../utils/notificationService');
+const { paymentsInRangeStages } = require('../utils/paymentStages');
 
 // ─── Helper: resolve and verify academyId access ────────────────────────────
 /**
@@ -283,14 +284,8 @@ const getRevenueSummary = async (req, res, next) => {
         totalRevenue: [
           { $group: { _id: null, total: { $sum: { $ifNull: ['$paidAmount', '$amount'] } } } },
         ],
-        monthlyRevenue: [
-          {
-            $match: {
-              created_at: { $gte: startOfMonth, $lte: endOfMonth },
-            },
-          },
-          { $group: { _id: null, total: { $sum: { $ifNull: ['$paidAmount', '$amount'] } } } },
-        ],
+        // إيراد الشهر حسب تاريخ الدفع الفعلي لا تاريخ الاشتراك.
+        monthlyRevenue: paymentsInRangeStages(startOfMonth, endOfMonth),
         newSubscriptionsCount: [
           { $match: { type: 'NEW_SUBSCRIPTION' } },
           { $count: 'count' },

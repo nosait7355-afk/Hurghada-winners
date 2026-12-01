@@ -5,6 +5,7 @@ const Evaluation = require('../models/evaluation.model');
 const Activity = require('../models/activity.model');
 const Group = require('../models/group.model');
 const { sendSuccess } = require('../utils/apiResponse');
+const { unwindPaymentsStages, paymentsInRangeStages } = require('../utils/paymentStages');
 const AppError = require('../utils/AppError');
 
 // Helper: build academy match stage
@@ -69,10 +70,8 @@ const getDashboardStats = async (req, res, next) => {
           totalRevenue: [
             { $group: { _id: null, total: { $sum: { $ifNull: ['$paidAmount', '$amount'] } } } },
           ],
-          currentMonthRevenue: [
-            { $match: { created_at: { $gte: startOfMonth, $lte: endOfMonth } } },
-            { $group: { _id: null, total: { $sum: { $ifNull: ['$paidAmount', '$amount'] } } } },
-          ],
+          // إيراد الشهر حسب تاريخ الدفع الفعلي لا تاريخ الاشتراك.
+          currentMonthRevenue: paymentsInRangeStages(startOfMonth, endOfMonth),
           newSubscriptionsCount: [
             { $match: { type: 'NEW_SUBSCRIPTION' } },
             { $count: 'count' },
@@ -191,25 +190,38 @@ const getRevenueByMonth = async (req, res, next) => {
   // Start of 12 months ago (first day)
   const twelveMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 11, 1);
 
-  const matchWithDate = { ...match, created_at: { $gte: twelveMonthsAgo } };
+  const byMonth = (field) => ({
+    year: { $year: field },
+    month: { $month: field },
+  });
 
-  const results = await Subscription.aggregate([
-    { $match: matchWithDate },
+  // الإيراد حسب تاريخ الدفع الفعلي، وعدد الاشتراكات حسب تاريخ إنشائها.
+  const [{ revenue = [], counts = [] } = {}] = await Subscription.aggregate([
+    { $match: match },
     {
-      $group: {
-        _id: { year: { $year: '$created_at' }, month: { $month: '$created_at' } },
-        revenue: { $sum: { $ifNull: ['$paidAmount', '$amount'] } },
-        count: { $sum: 1 },
+      $facet: {
+        revenue: [
+          ...unwindPaymentsStages(),
+          { $match: { 'pay.date': { $gte: twelveMonthsAgo } } },
+          { $group: { _id: byMonth('$pay.date'), revenue: { $sum: '$pay.amount' } } },
+        ],
+        counts: [
+          { $match: { created_at: { $gte: twelveMonthsAgo } } },
+          { $group: { _id: byMonth('$created_at'), count: { $sum: 1 } } },
+        ],
       },
     },
-    { $sort: { '_id.year': 1, '_id.month': 1 } },
   ]);
 
   // Build a map of existing data
+  const keyOf = (id) => `${id.year}-${String(id.month).padStart(2, '0')}`;
   const dataMap = {};
-  for (const item of results) {
-    const key = `${item._id.year}-${String(item._id.month).padStart(2, '0')}`;
-    dataMap[key] = { revenue: item.revenue, count: item.count };
+  for (const item of revenue) {
+    dataMap[keyOf(item._id)] = { revenue: item.revenue, count: 0 };
+  }
+  for (const item of counts) {
+    const key = keyOf(item._id);
+    dataMap[key] = { revenue: dataMap[key]?.revenue || 0, count: item.count };
   }
 
   // Fill all 12 months
