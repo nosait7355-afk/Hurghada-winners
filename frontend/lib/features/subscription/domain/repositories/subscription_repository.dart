@@ -32,6 +32,7 @@ abstract class SubscriptionRepository {
     required String type,
     required double amount,
     required DateTime startDate,
+    double? paidAmount,
     required DateTime endDate,
     String? notes,
     String? academyId,

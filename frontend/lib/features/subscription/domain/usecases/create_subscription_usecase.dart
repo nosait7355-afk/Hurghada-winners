@@ -8,6 +8,7 @@ class CreateSubscriptionParams {
   final String playerId;
   final String type;
   final double amount;
+  final double? paidAmount;
   final DateTime startDate;
   final DateTime endDate;
   final String? notes;
@@ -17,6 +18,7 @@ class CreateSubscriptionParams {
     required this.playerId,
     required this.type,
     required this.amount,
+    this.paidAmount,
     required this.startDate,
     required this.endDate,
     this.notes,
@@ -37,6 +39,7 @@ class CreateSubscriptionUsecase
       playerId: params.playerId,
       type: params.type,
       amount: params.amount,
+      paidAmount: params.paidAmount,
       startDate: params.startDate,
       endDate: params.endDate,
       notes: params.notes,

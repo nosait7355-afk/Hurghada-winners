@@ -29,6 +29,7 @@ abstract class SubscriptionRemoteDatasource {
     required String type,
     required double amount,
     required DateTime startDate,
+    double? paidAmount,
     required DateTime endDate,
     String? notes,
     String? academyId,
@@ -42,6 +43,12 @@ abstract class SubscriptionRemoteDatasource {
   Future<void> deleteSubscription(String id);
 
   Future<Map<String, dynamic>> getRevenueSummary(String academyId);
+
+  Future<SubscriptionModel> addPayment({
+    required String id,
+    required double amount,
+    String? note,
+  });
 }
 
 class SubscriptionRemoteDatasourceImpl implements SubscriptionRemoteDatasource {
@@ -120,6 +127,7 @@ class SubscriptionRemoteDatasourceImpl implements SubscriptionRemoteDatasource {
     required String type,
     required double amount,
     required DateTime startDate,
+    double? paidAmount,
     required DateTime endDate,
     String? notes,
     String? academyId,
@@ -128,6 +136,7 @@ class SubscriptionRemoteDatasourceImpl implements SubscriptionRemoteDatasource {
       'playerId': playerId,
       'type': type,
       'amount': amount,
+      if (paidAmount != null) 'paidAmount': paidAmount,
       'startDate': startDate.toIso8601String(),
       'endDate': endDate.toIso8601String(),
       if (notes != null) 'notes': notes,
@@ -162,5 +171,19 @@ class SubscriptionRemoteDatasourceImpl implements SubscriptionRemoteDatasource {
         await _apiClient.get('/subscriptions/academy/$academyId/revenue');
     final body = response.data as Map<String, dynamic>;
     return body['data'] as Map<String, dynamic>;
+  }
+
+  @override
+  Future<SubscriptionModel> addPayment({
+    required String id,
+    required double amount,
+    String? note,
+  }) async {
+    final response = await _apiClient.post(
+      '/subscriptions/$id/payments',
+      data: {'amount': amount, if (note != null && note.isNotEmpty) 'note': note},
+    );
+    final body = response.data as Map<String, dynamic>;
+    return SubscriptionModel.fromJson(body['data'] as Map<String, dynamic>);
   }
 }

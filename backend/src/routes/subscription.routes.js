@@ -8,6 +8,8 @@ const {
   getSubscriptionsByPlayer,
   getSubscriptionsByAcademy,
   getRevenueSummary,
+  getDebts,
+  addPayment,
 } = require('../controllers/subscription.controller');
 const { protect, restrictTo } = require('../middleware/auth.middleware');
 const validate = require('../middleware/validate');
@@ -46,6 +48,9 @@ const createValidators = [
       }
       return true;
     }),
+  body('paidAmount')
+    .optional({ nullable: true, checkFalsy: false })
+    .isNumeric().withMessage('المبلغ المدفوع يجب أن يكون رقماً'),
   body('notes')
     .optional()
     .isLength({ max: 500 }).withMessage('الملاحظات لا يمكن أن تتجاوز 500 حرف'),
@@ -71,11 +76,17 @@ router.get('/academy/:academyId/revenue', restrictTo('super_admin', 'academy_adm
 // GET  /subscriptions/academy/:academyId — admin blocked (uses player-level access instead)
 router.get('/academy/:academyId', restrictTo('super_admin', 'academy_admin'), getSubscriptionsByAcademy);
 
+// GET  /subscriptions/academy/:academyId/debts — المديونية
+router.get('/academy/:academyId/debts', restrictTo('super_admin', 'academy_admin'), getDebts);
+
 // GET  /subscriptions/:id
 router.get('/:id', getSubscriptionById);
 
 // POST /subscriptions
 router.post('/', createValidators, validate, createSubscription);
+
+// POST /subscriptions/:id/payments — تسجيل دفعة لسداد المتبقي
+router.post('/:id/payments', [body('amount').notEmpty().withMessage('مبلغ الدفعة مطلوب').isNumeric().withMessage('مبلغ الدفعة يجب أن يكون رقماً'), body('note').optional().isLength({ max: 200 })], validate, addPayment);
 
 // PATCH /subscriptions/:id/notes
 router.patch('/:id/notes', notesValidators, validate, updateSubscriptionNotes);

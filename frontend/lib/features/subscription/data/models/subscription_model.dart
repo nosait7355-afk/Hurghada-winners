@@ -16,6 +16,8 @@ class SubscriptionModel {
   final String? playerImageUrl;
   final String type; // 'NEW_SUBSCRIPTION' | 'RENEWAL'
   final double amount;
+  /// المدفوع فعلياً — يساوي amount للاشتراكات القديمة.
+  final double paidAmount;
   final DateTime startDate;
   final DateTime endDate;
   final String? notes;
@@ -34,6 +36,7 @@ class SubscriptionModel {
     this.playerImageUrl,
     required this.type,
     required this.amount,
+    required this.paidAmount,
     required this.startDate,
     required this.endDate,
     this.notes,
@@ -76,6 +79,7 @@ class SubscriptionModel {
       playerImageUrl: pImage,
       type:      json['type'] as String,
       amount:    (json['amount'] as num).toDouble(),
+      paidAmount: ((json['paidAmount'] ?? json['amount']) as num).toDouble(),
       startDate: DateTime.parse(json['startDate'] as String),
       endDate:   DateTime.parse(json['endDate']   as String),
       notes:     json['notes'] as String?,
@@ -100,6 +104,7 @@ class SubscriptionModel {
             ? SubscriptionType.newSubscription
             : SubscriptionType.renewal,
         amount: amount,
+        paidAmount: paidAmount,
         startDate: startDate,
         endDate: endDate,
         notes: notes,

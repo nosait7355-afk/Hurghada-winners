@@ -16,7 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-enum _SubFilter { all, active, expiringSoon, expired }
+enum _SubFilter { all, active, expiringSoon, expired, debts }
 
 class SubscriptionsListScreen extends ConsumerStatefulWidget {
   /// معرّف الفرع، أو [AppConstants.allAcademiesId] لاشتراكات كل الفروع.
@@ -78,7 +78,7 @@ class _SubscriptionsListScreenState
 
     // فلاتر الحالة تخص اللاعب لا الاشتراك: نعتمد آخر اشتراك لكل لاعب، وإلا
     // بقي الاشتراك القديم المنتهي لمن جدّد ظاهراً في "المنتهي".
-    if (_filter != _SubFilter.all) result = _latestPerPlayer(result);
+    if (_filter != _SubFilter.all && _filter != _SubFilter.debts) result = _latestPerPlayer(result);
 
     switch (_filter) {
       case _SubFilter.all:
@@ -91,6 +91,9 @@ class _SubscriptionsListScreenState
         break;
       case _SubFilter.expired:
         result = result.where((s) => !s.isActive).toList();
+        break;
+      case _SubFilter.debts:
+        result = result.where((s) => s.hasDebt).toList();
         break;
     }
 
@@ -160,6 +163,13 @@ class _SubscriptionsListScreenState
                     ],
                   ],
                 ),
+              ),
+            ],
+            if (_filter == _SubFilter.debts && filtered.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _DebtSummary(
+                total: filtered.fold<double>(0, (s, x) => s + x.remainingAmount),
+                count: filtered.length,
               ),
             ],
             const SizedBox(height: 12),
@@ -284,10 +294,55 @@ class _SearchAndFilters extends StatelessWidget {
                 selected: selected == _SubFilter.expired,
                 onTap: () => onFilterSelected(_SubFilter.expired),
               ),
+              const SizedBox(width: 8),
+              _FilterChip(
+                label: 'المديونية',
+                selected: selected == _SubFilter.debts,
+                onTap: () => onFilterSelected(_SubFilter.debts),
+              ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _DebtSummary extends StatelessWidget {
+  final double total;
+  final int count;
+
+  const _DebtSummary({required this.total, required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.account_balance_wallet_outlined,
+              color: AppColors.error),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'إجمالي المديونية: ${total % 1 == 0 ? total.toStringAsFixed(0) : total.toStringAsFixed(2)}',
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+                color: AppColors.error,
+              ),
+            ),
+          ),
+          Text('$count اشتراك',
+              style: const TextStyle(fontSize: 12, color: AppColors.grey700)),
+        ],
+      ),
     );
   }
 }
@@ -439,6 +494,124 @@ class _SubscriptionCard extends ConsumerWidget {
     }
   }
 
+  static String _fmt(double v) =>
+      v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+  Future<void> _recordPayment(BuildContext context, WidgetRef ref) async {
+    final s = subscription;
+    final amountCtrl =
+        TextEditingController(text: _fmt(s.remainingAmount));
+    final noteCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تسجيل دفعة'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${s.playerName}\nالمتبقي: ${_fmt(s.remainingAmount)}',
+                style: const TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: amountCtrl,
+                autofocus: true,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'المبلغ المدفوع',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) {
+                  final x = double.tryParse((v ?? '').trim());
+                  if (x == null || x <= 0) return 'الرجاء إدخال مبلغ صحيح';
+                  if (x > s.remainingAmount) {
+                    return 'المبلغ أكبر من المتبقي';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'ملاحظة (اختياري)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: const Text('تسجيل'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final error = await ref
+        .read(academySubscriptionsProvider(academyId).notifier)
+        .addPayment(
+          id: s.id,
+          amount: double.parse(amountCtrl.text.trim()),
+          note: noteCtrl.text.trim(),
+        );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error ?? 'تم تسجيل الدفعة بنجاح'),
+        backgroundColor: error != null ? AppColors.error : AppColors.success,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _sendDebtReminder(BuildContext context) async {
+    final s = subscription;
+    final phone = s.playerPhone?.trim() ?? '';
+    final messenger = ScaffoldMessenger.of(context);
+    if (phone.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('لا يوجد رقم لولي الأمر'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    final name = s.playerName.isNotEmpty ? s.playerName : 'اللاعب';
+    final opened = await WhatsAppUtils.open(
+      phone,
+      message:
+          'مرحباً، نود تذكيركم بأن المتبقي من اشتراك $name هو ${_fmt(s.remainingAmount)}. شكراً لكم.',
+    );
+    if (!opened) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('تعذّر فتح واتساب'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dateFormat = DateFormat('dd/MM/yyyy', 'ar');
@@ -516,6 +689,18 @@ class _SubscriptionCard extends ConsumerWidget {
                   '${s.amount.toStringAsFixed(0)} | ${dateFormat.format(s.startDate)} → ${dateFormat.format(s.endDate)}',
                   style: const TextStyle(fontSize: 12, color: AppColors.grey500),
                 ),
+                if (s.hasDebt)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      'المدفوع: ${_fmt(s.paidAmount)} | المتبقي: ${_fmt(s.remainingAmount)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ),
                 if (s.isActive)
                   Text(
                     'الأيام المتبقية: ${s.daysRemaining}',
@@ -559,6 +744,24 @@ class _SubscriptionCard extends ConsumerWidget {
                       icon: const Icon(Icons.autorenew, size: 16),
                       label: const Text('تجديد', style: TextStyle(fontSize: 12)),
                     ),
+                    if (s.hasDebt) ...[
+                      TextButton.icon(
+                        onPressed: () => _recordPayment(context, ref),
+                        style: TextButton.styleFrom(
+                            foregroundColor: AppColors.success),
+                        icon: const Icon(Icons.payments_outlined, size: 16),
+                        label: const Text('تسجيل دفعة',
+                            style: TextStyle(fontSize: 12)),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => _sendDebtReminder(context),
+                        style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF25D366)),
+                        icon: const Icon(Icons.chat_outlined, size: 16),
+                        label: const Text('تذكير بالمتبقي',
+                            style: TextStyle(fontSize: 12)),
+                      ),
+                    ],
                     if (!s.isActive || s.isExpiringSoon)
                       TextButton.icon(
                         onPressed: () => _sendReminder(context),

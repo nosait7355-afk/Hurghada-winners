@@ -1,4 +1,6 @@
 import 'package:hurghada_winners/core/di/injection_container.dart';
+import 'package:hurghada_winners/core/errors/exceptions.dart';
+import 'package:hurghada_winners/features/subscription/data/datasources/subscription_remote_datasource.dart';
 import 'package:hurghada_winners/features/subscription/domain/entities/subscription_entity.dart';
 import 'package:hurghada_winners/features/subscription/domain/usecases/create_subscription_usecase.dart';
 import 'package:hurghada_winners/features/subscription/domain/usecases/delete_subscription_usecase.dart';
@@ -57,6 +59,7 @@ class PlayerSubscriptionsNotifier
     required String type,
     required double amount,
     required DateTime startDate,
+    double? paidAmount,
     required DateTime endDate,
     String? notes,
     String? academyId,
@@ -66,6 +69,7 @@ class PlayerSubscriptionsNotifier
         playerId: playerId,
         type: type,
         amount: amount,
+        paidAmount: paidAmount,
         startDate: startDate,
         endDate: endDate,
         notes: notes,
@@ -197,6 +201,24 @@ class AcademySubscriptionsNotifier
   Future<void> refresh() async {
     ref.invalidateSelf();
     await future;
+  }
+
+  /// تسجيل دفعة لسداد جزء/كل المتبقي على اشتراك. يرجع رسالة خطأ أو null.
+  Future<String?> addPayment({
+    required String id,
+    required double amount,
+    String? note,
+  }) async {
+    try {
+      await sl<SubscriptionRemoteDatasource>()
+          .addPayment(id: id, amount: amount, note: note);
+      ref.invalidateSelf();
+      return null;
+    } on AppException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'تعذّر تسجيل الدفعة';
+    }
   }
 
   Future<String?> deleteSubscription(String id) async {

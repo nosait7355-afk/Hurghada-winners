@@ -48,11 +48,22 @@ const createSubscription = async (req, res, next) => {
     }
   }
 
+  // دفع جزئي اختياري: لو لم يُرسل paidAmount فالاشتراك مدفوع بالكامل.
+  const total = parseFloat(amount);
+  let paid = total;
+  if (req.body.paidAmount !== undefined && req.body.paidAmount !== null && req.body.paidAmount !== '') {
+    paid = parseFloat(req.body.paidAmount);
+    if (Number.isNaN(paid) || paid < 0) return next(new AppError('المبلغ المدفوع غير صحيح', 400));
+    if (paid > total) return next(new AppError('المبلغ المدفوع لا يمكن أن يتجاوز قيمة الاشتراك', 400));
+  }
+
   const subscription = await Subscription.create({
     academyId,
     playerId,
     type,
-    amount,
+    amount: total,
+    paidAmount: paid,
+    payments: paid > 0 ? [{ amount: paid, date: new Date(), note: 'دفعة عند التسجيل' }] : [],
     startDate,
     endDate,
     notes,
@@ -270,7 +281,7 @@ const getRevenueSummary = async (req, res, next) => {
     {
       $facet: {
         totalRevenue: [
-          { $group: { _id: null, total: { $sum: '$amount' } } },
+          { $group: { _id: null, total: { $sum: { $ifNull: ['$paidAmount', '$amount'] } } } },
         ],
         monthlyRevenue: [
           {
@@ -278,7 +289,7 @@ const getRevenueSummary = async (req, res, next) => {
               created_at: { $gte: startOfMonth, $lte: endOfMonth },
             },
           },
-          { $group: { _id: null, total: { $sum: '$amount' } } },
+          { $group: { _id: null, total: { $sum: { $ifNull: ['$paidAmount', '$amount'] } } } },
         ],
         newSubscriptionsCount: [
           { $match: { type: 'NEW_SUBSCRIPTION' } },
@@ -318,7 +329,75 @@ const getRevenueSummary = async (req, res, next) => {
   });
 };
 
+// ─── GET /academy/:academyId/debts ───────────────────────────────────────────
+// كل الاشتراكات التي عليها مبلغ متبقٍّ (paidAmount < amount).
+const getDebts = async (req, res, next) => {
+  let academyId;
+  if (req.user.role === 'super_admin') {
+    academyId = req.params.academyId;
+    if (!academyId) return next(new AppError('معرّف الأكاديمية مطلوب', 400));
+  } else {
+    academyId = req.user.academyId?.toString();
+    if (req.params.academyId && req.params.academyId !== academyId) {
+      return next(new AppError('ليس لديك صلاحية للوصول إلى مديونية هذه الأكاديمية', 403));
+    }
+  }
+
+  const filter = {
+    paidAmount: { $ne: null },
+    $expr: { $lt: ['$paidAmount', '$amount'] },
+  };
+  if (!(req.user.role === 'super_admin' && academyId === 'all')) filter.academyId = academyId;
+
+  const subscriptions = await Subscription.find(filter)
+    .populate('playerId', 'fullName playerCode parentPhone image_url')
+    .sort({ created_at: -1 });
+
+  const totalDebt = subscriptions.reduce((s, x) => s + (x.amount - x.paidAmount), 0);
+
+  return sendSuccess(res, {
+    data: { subscriptions, totalDebt, count: subscriptions.length },
+    message: 'تم جلب المديونية بنجاح',
+  });
+};
+
+// ─── POST /:id/payments ──────────────────────────────────────────────────────
+const addPayment = async (req, res, next) => {
+  const subscription = await Subscription.findById(req.params.id);
+  if (!subscription) return next(new AppError('الاشتراك غير موجود', 404));
+  if (
+    req.user.role !== 'super_admin' &&
+    subscription.academyId.toString() !== req.user.academyId?.toString()
+  ) {
+    return next(new AppError('ليس لديك صلاحية لتعديل هذا الاشتراك', 403));
+  }
+
+  const value = parseFloat(req.body.amount);
+  const currentPaid = subscription.paidAmount ?? subscription.amount;
+  const remaining = subscription.amount - currentPaid;
+  if (Number.isNaN(value) || value <= 0) return next(new AppError('مبلغ الدفعة غير صحيح', 400));
+  if (value > remaining) {
+    return next(new AppError(`مبلغ الدفعة أكبر من المتبقي (${remaining})`, 400));
+  }
+
+  subscription.paidAmount = currentPaid + value;
+  subscription.payments.push({ amount: value, date: new Date(), note: req.body.note });
+  await subscription.save();
+  await subscription.populate('playerId', 'fullName playerCode parentPhone image_url');
+
+  logger.info(`Payment ${value} added to subscription ${subscription._id}`);
+  logActivity(req, {
+    actionType: 'ADD_SUBSCRIPTION_PAYMENT', entityType: 'SUBSCRIPTION',
+    entityId: subscription._id, entityName: subscription.playerId?.fullName || '',
+    academyId: subscription.academyId,
+  });
+
+  return sendSuccess(res, { data: subscription, message: 'تم تسجيل الدفعة بنجاح' });
+};
+
 module.exports = {
+  getDebts,
+  addPayment,
   createSubscription,
   updateSubscriptionNotes,
   deleteSubscription,

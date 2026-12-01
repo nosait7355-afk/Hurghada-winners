@@ -182,6 +182,8 @@ class ExcelReportService {
       'اسم اللاعب',
       'نوع العملية',
       'المبلغ (${filter.currencyLabel})',
+      'المدفوع',
+      'المتبقي',
       'تاريخ البداية',
       'تاريخ الانتهاء',
       'الحالة',
@@ -192,21 +194,23 @@ class ExcelReportService {
       final s = subs[i];
       final row = i + 1;
       final style = row.isOdd ? null : _altRowStyle();
-      total += s.amount;
+      total += s.paidAmount;
 
       _setCell(sheet, row, 0, s.playerName.isNotEmpty ? s.playerName : s.playerId, style: style);
       _setCell(sheet, row, 1, s.typeLabel, style: style);
       _setCell(sheet, row, 2, s.amount, style: style);
-      _setCell(sheet, row, 3, _fmtDate(s.startDate), style: style);
-      _setCell(sheet, row, 4, _fmtDate(s.endDate), style: style);
-      _setCell(sheet, row, 5, s.statusLabel, style: style);
+      _setCell(sheet, row, 3, s.paidAmount, style: style);
+      _setCell(sheet, row, 4, s.remainingAmount, style: style);
+      _setCell(sheet, row, 5, _fmtDate(s.startDate), style: style);
+      _setCell(sheet, row, 6, _fmtDate(s.endDate), style: style);
+      _setCell(sheet, row, 7, s.statusLabel, style: style);
     }
 
     // Total row
     if (subs.isNotEmpty) {
       final totalRow = subs.length + 1;
       _setCell(sheet, totalRow, 0, 'الإجمالي', style: _totalStyle());
-      _setCell(sheet, totalRow, 2, total, style: _totalStyle());
+      _setCell(sheet, totalRow, 3, total, style: _totalStyle());
     }
 
     final bytes = excel.save();
@@ -238,11 +242,11 @@ class ExcelReportService {
         subs = subs.where((s) => sportIds.contains(s.playerId)).toList();
       }
       final now = DateTime.now();
-      totalRevenue = subs.fold<double>(0, (sum, s) => sum + s.amount);
+      totalRevenue = subs.fold<double>(0, (sum, s) => sum + s.paidAmount);
       monthlyRevenue = subs
           .where((s) =>
               s.createdAt.year == now.year && s.createdAt.month == now.month)
-          .fold<double>(0, (sum, s) => sum + s.amount);
+          .fold<double>(0, (sum, s) => sum + s.paidAmount);
       newSubs =
           subs.where((s) => s.type == SubscriptionType.newSubscription).length;
       renewals = subs.where((s) => s.type == SubscriptionType.renewal).length;

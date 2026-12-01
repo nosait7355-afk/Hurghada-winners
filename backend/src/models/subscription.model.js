@@ -39,6 +39,26 @@ const subscriptionSchema = new mongoose.Schema(
         message: 'تاريخ النهاية يجب أن يكون بعد تاريخ البداية',
       },
     },
+    // المبلغ المدفوع فعلياً. غير موجود (اشتراكات قديمة) = مدفوع بالكامل.
+    paidAmount: {
+      type: Number,
+      min: [0, 'المبلغ المدفوع لا يمكن أن يكون سالباً'],
+      validate: {
+        validator: function (value) {
+          return value == null || value <= this.amount;
+        },
+        message: 'المبلغ المدفوع لا يمكن أن يتجاوز قيمة الاشتراك',
+      },
+    },
+    // سجل الدفعات (الدفعة الأولى + دفعات سداد المديونية).
+    payments: [
+      {
+        amount: { type: Number, required: true, min: 0 },
+        date: { type: Date, default: Date.now },
+        note: { type: String, trim: true, maxlength: 200 },
+        _id: false,
+      },
+    ],
     notes: {
       type: String,
       trim: true,
@@ -77,6 +97,11 @@ subscriptionSchema.virtual('isActive').get(function () {
 
 subscriptionSchema.virtual('status').get(function () {
   return new Date() <= this.endDate ? 'active' : 'expired';
+});
+
+subscriptionSchema.virtual('remainingAmount').get(function () {
+  const paid = this.paidAmount == null ? this.amount : this.paidAmount;
+  return Math.max(0, (this.amount || 0) - paid);
 });
 
 // Indexes

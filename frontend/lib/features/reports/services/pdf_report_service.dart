@@ -276,7 +276,7 @@ class PdfReportService {
       subs = subs.where((s) => sportIds.contains(s.playerId)).toList();
     }
     final total =
-        subs.fold<double>(0, (sum, s) => sum + s.amount);
+        subs.fold<double>(0, (sum, s) => sum + s.paidAmount);
 
     final pdf = pw.Document();
 
@@ -347,7 +347,7 @@ class PdfReportService {
                       _cell(s.statusLabel),
                       _cell(_fmtDate(s.endDate)),
                       _cell(_fmtDate(s.startDate)),
-                      _cell('${s.amount.toStringAsFixed(0)} ${filter.currencyLabel}'),
+                      _cell('${s.amount.toStringAsFixed(0)} ${filter.currencyLabel}${s.hasDebt ? ' (متبقي ${s.remainingAmount.toStringAsFixed(0)})' : ''}'),
                       _cell(s.typeLabel),
                       _cell(s.playerName.isNotEmpty ? s.playerName : s.playerId, bold: true),
                     ],
@@ -406,11 +406,11 @@ class PdfReportService {
         subs = subs.where((s) => sportIds.contains(s.playerId)).toList();
       }
       final now = DateTime.now();
-      totalRevenue = subs.fold<double>(0, (sum, s) => sum + s.amount);
+      totalRevenue = subs.fold<double>(0, (sum, s) => sum + s.paidAmount);
       monthlyRevenue = subs
           .where((s) =>
               s.createdAt.year == now.year && s.createdAt.month == now.month)
-          .fold<double>(0, (sum, s) => sum + s.amount);
+          .fold<double>(0, (sum, s) => sum + s.paidAmount);
       newSubs = subs
           .where((s) => s.type == SubscriptionType.newSubscription)
           .length;

@@ -15,11 +15,19 @@ class SubscriptionEntity extends Equatable {
   final String? playerImageUrl;
   final SubscriptionType type;
   final double amount;
+  /// المدفوع فعلياً (يساوي amount للاشتراكات القديمة).
+  final double paidAmount;
   final DateTime startDate;
   final DateTime endDate;
   final String? notes;
   final DateTime createdAt;
   final DateTime? updatedAt;
+
+  /// المبلغ المتبقي على العميل.
+  double get remainingAmount =>
+      amount - paidAmount > 0 ? amount - paidAmount : 0;
+
+  bool get hasDebt => remainingAmount > 0;
 
   const SubscriptionEntity({
     required this.id,
@@ -31,6 +39,7 @@ class SubscriptionEntity extends Equatable {
     this.playerImageUrl,
     required this.type,
     required this.amount,
+    required this.paidAmount,
     required this.startDate,
     required this.endDate,
     this.notes,
@@ -74,6 +83,7 @@ class SubscriptionEntity extends Equatable {
         playerImageUrl,
         type,
         amount,
+        paidAmount,
         startDate,
         endDate,
         notes,

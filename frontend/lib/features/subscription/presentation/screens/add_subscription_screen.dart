@@ -31,6 +31,9 @@ class _AddSubscriptionScreenState
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _notesController = TextEditingController();
+  final _paidController = TextEditingController();
+  /// دفع جزئي: العميل دفع جزء وباقي عليه مبلغ.
+  bool _isPartial = false;
 
   DateTime _startDate = DateTime.now();
   DateTime _endDate =
@@ -44,6 +47,7 @@ class _AddSubscriptionScreenState
   void dispose() {
     _amountController.dispose();
     _notesController.dispose();
+    _paidController.dispose();
     super.dispose();
   }
 
@@ -89,6 +93,9 @@ class _AddSubscriptionScreenState
           playerId: widget.playerId,
           type: 'NEW_SUBSCRIPTION',
           amount: double.parse(_amountController.text.trim()),
+          paidAmount: _isPartial
+              ? double.parse(_paidController.text.trim())
+              : null,
           startDate: _startDate,
           endDate: _endDate,
           notes: _notesController.text.trim().isEmpty
@@ -177,6 +184,7 @@ class _AddSubscriptionScreenState
               Gap(8.h),
               TextFormField(
                 controller: _amountController,
+                onChanged: (_) { if (_isPartial) setState(() {}); },
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [
@@ -202,6 +210,75 @@ class _AddSubscriptionScreenState
                   return null;
                 },
               ),
+              Gap(12.h),
+
+              // دفع كامل / جزئي
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    label: Text('دفع كامل'),
+                    icon: Icon(Icons.check_circle_outline),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text('دفع جزئي'),
+                    icon: Icon(Icons.pie_chart_outline),
+                  ),
+                ],
+                selected: {_isPartial},
+                onSelectionChanged: (s) =>
+                    setState(() => _isPartial = s.first),
+              ),
+              if (_isPartial) ...[
+                Gap(12.h),
+                TextFormField(
+                  controller: _paidController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                        RegExp(r'^d+.?d{0,2}')),
+                  ],
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'المبلغ المدفوع',
+                    prefixIcon: const Icon(Icons.payments_outlined),
+                    suffixText: currencyLabel,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                    ),
+                  ),
+                  validator: (value) {
+                    if (!_isPartial) return null;
+                    final paid = double.tryParse((value ?? '').trim());
+                    final total =
+                        double.tryParse(_amountController.text.trim()) ?? 0;
+                    if (paid == null || paid < 0) {
+                      return 'الرجاء إدخال مبلغ صحيح';
+                    }
+                    if (paid >= total) {
+                      return 'المدفوع يجب أن يكون أقل من قيمة الاشتراك';
+                    }
+                    return null;
+                  },
+                ),
+                Gap(8.h),
+                Builder(builder: (_) {
+                  final total =
+                      double.tryParse(_amountController.text.trim()) ?? 0;
+                  final paid =
+                      double.tryParse(_paidController.text.trim()) ?? 0;
+                  final remaining = (total - paid).clamp(0, double.infinity);
+                  return Text(
+                    'المتبقي على العميل: ${remaining.toStringAsFixed(remaining % 1 == 0 ? 0 : 2)} $currencyLabel',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.error,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  );
+                }),
+              ],
               Gap(20.h),
 
               // Start date

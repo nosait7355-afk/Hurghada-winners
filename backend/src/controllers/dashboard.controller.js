@@ -67,11 +67,11 @@ const getDashboardStats = async (req, res, next) => {
             { $count: 'count' },
           ],
           totalRevenue: [
-            { $group: { _id: null, total: { $sum: '$amount' } } },
+            { $group: { _id: null, total: { $sum: { $ifNull: ['$paidAmount', '$amount'] } } } },
           ],
           currentMonthRevenue: [
             { $match: { created_at: { $gte: startOfMonth, $lte: endOfMonth } } },
-            { $group: { _id: null, total: { $sum: '$amount' } } },
+            { $group: { _id: null, total: { $sum: { $ifNull: ['$paidAmount', '$amount'] } } } },
           ],
           newSubscriptionsCount: [
             { $match: { type: 'NEW_SUBSCRIPTION' } },
@@ -198,7 +198,7 @@ const getRevenueByMonth = async (req, res, next) => {
     {
       $group: {
         _id: { year: { $year: '$created_at' }, month: { $month: '$created_at' } },
-        revenue: { $sum: '$amount' },
+        revenue: { $sum: { $ifNull: ['$paidAmount', '$amount'] } },
         count: { $sum: 1 },
       },
     },
@@ -384,7 +384,7 @@ const getSportStats = async (req, res, next) => {
             { $match: { lastEnd: { $lt: now } } },
             { $count: 'count' },
           ],
-          revenue: [{ $group: { _id: null, total: { $sum: '$amount' } } }],
+          revenue: [{ $group: { _id: null, total: { $sum: { $ifNull: ['$paidAmount', '$amount'] } } } }],
         },
       },
     ]),
